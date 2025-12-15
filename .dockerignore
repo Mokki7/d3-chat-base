@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.so
+*.log
+*.out
+*.err
+*.db-shm
+*.db-wal
+*.sqlite3
+venv/
+.env
+.git
+.gitignore
+.vscode/
+.idea/

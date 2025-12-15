@@ -1,0 +1,74 @@
+services:
+  db:
+    image: postgres:16
+    container_name: tkchat-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tkchat
+      POSTGRES_USER: tkchat
+      POSTGRES_PASSWORD: tkchat
+    ports:
+      - "6002:5432"
+    volumes:
+      - tkchat_pgdata:/var/lib/postgresql/data
+    networks: [tkchat]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tkchat -d tkchat"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: tkchat-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - ./qdrant_storage:/qdrant/storage
+    networks: [tkchat]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:6333/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: .
+    container_name: tkchat-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://tkchat:tkchat@db:5432/tkchat
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: tkchat
+      DB_NAME: tkchat
+
+      QDRANT_URL: http://qdrant:6333
+
+      HF_HOME: /opt/hf-cache
+      TRANSFORMERS_CACHE: /opt/hf-cache
+      TOKENIZERS_PARALLELISM: "false"
+
+    depends_on:
+      db:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./qdrant_storage:/qdrant/storage:ro
+      - ./models:/opt/models
+      - ./hf-cache:/opt/hf-cache
+    networks: [tkchat]
+
+volumes:
+  tkchat_pgdata:
+
+networks:
+  tkchat:
+    name: tkchat
